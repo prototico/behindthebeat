@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'">
+<title>BehindTheBeat</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="grad">
+  <div id="bg"></div>
+  <div id="frame"></div>
+
+  <div id="app">
+    <div id="bar">
+      <div id="drag"><span id="brand">BehindTheBeat</span></div>
+      <div id="btns">
+        <button id="btnMini" title="Modo só a linha atual" aria-label="Modo só a linha atual">
+          <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M1.5 6.5h13v3h-13z"/></svg>
+        </button>
+        <button id="btnPin" title="Sempre no topo" aria-label="Sempre no topo">
+          <svg viewBox="0 0 16 16" width="14" height="14"><path fill="currentColor" d="M10.5 1.5l4 4-1.2 1.2-.9-.4-2.4 2.4.2 3-1 1L7 9.5 3.2 13.3 2.7 12.8 6.5 9 3.7 6.3l1-1 3 .2L10.1 2.8l-.4-.9z"/></svg>
+        </button>
+        <button id="btnSet" title="Temas e fontes" aria-label="Temas e fontes">
+          <svg viewBox="0 0 16 16" width="15" height="15"><path fill="currentColor" d="M8 5.2a2.8 2.8 0 100 5.6 2.8 2.8 0 000-5.6zm0 1.4a1.4 1.4 0 110 2.8 1.4 1.4 0 010-2.8zM7.2 1h1.6l.3 1.7c.4.1.8.3 1.1.5l1.4-1 1.1 1.1-1 1.4c.2.3.4.7.5 1.1l1.7.3v1.6l-1.7.3c-.1.4-.3.8-.5 1.1l1 1.4-1.1 1.1-1.4-1c-.3.2-.7.4-1.1.5L8.8 15H7.2l-.3-1.7c-.4-.1-.8-.3-1.1-.5l-1.4 1-1.1-1.1 1-1.4c-.2-.3-.4-.7-.5-1.1L1.1 8.8V7.2l1.7-.3c.1-.4.3-.8.5-1.1l-1-1.4 1.1-1.1 1.4 1c.3-.2.7-.4 1.1-.5z" fill-rule="evenodd"/></svg>
+        </button>
+        <span class="sep"></span>
+        <button id="btnMin" class="win" title="Minimizar" aria-label="Minimizar">
+          <svg viewBox="0 0 10 10" width="10" height="10"><path d="M0 5.5h10" stroke="currentColor" stroke-width="1" fill="none"/></svg>
+        </button>
+        <button id="btnMax" class="win" title="Maximizar" aria-label="Maximizar">
+          <svg id="icoMax" viewBox="0 0 10 10" width="10" height="10"><rect x=".5" y=".5" width="9" height="9" stroke="currentColor" stroke-width="1" fill="none"/></svg>
+          <svg id="icoRestore" viewBox="0 0 10 10" width="10" height="10" style="display:none"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" stroke="currentColor" stroke-width="1" fill="none"/></svg>
+        </button>
+        <button id="btnClose" class="win close" title="Fechar" aria-label="Fechar">
+          <svg viewBox="0 0 10 10" width="10" height="10"><path d="M.5.5l9 9M9.5.5l-9 9" stroke="currentColor" stroke-width="1" fill="none"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <header>
+      <img id="cover" alt="" hidden>
+      <div class="hd">
+        <div id="title">Nada tocando</div>
+        <div id="artist">Toque algo no Spotify, YouTube Music, SoundCloud…</div>
+      </div>
+    </header>
+
+    <main id="viewport"><div id="lines"></div></main>
+
+    <footer>
+      <span id="status"></span>
+      <span id="offset"></span>
+      <span class="hint">[ / ] ajusta ±0,1s · Shift = ±0,5s · 0 zera · F11 tela cheia</span>
+    </footer>
+  </div>
+
+  <div id="scrim" hidden></div>
+  <aside id="panel" hidden>
+    <h3>Aparência</h3>
+    <label class="row"><input type="checkbox" id="chkGrad"> Gradiente transparente (esquerda → direita)</label>
+    <label class="row2 sl"><span>Força do gradiente</span><input type="range" id="rngGrad" min="0" max="100" step="1"><output id="outGrad"></output></label>
+    <label class="row2 sl"><span>Opacidade do fundo</span><input type="range" id="rngBg" min="20" max="100" step="1"><output id="outBg"></output></label>
+    <label class="row"><input type="checkbox" id="chkBorder"> Borda preta fina</label>
+    <label class="row"><input type="checkbox" id="chkCover"> Mostrar a capa do álbum</label>
+    <label class="row"><input type="checkbox" id="chkCoverAuto"> Usar as cores da capa quando a banda não tem tema</label>
+    <h3>Tradução</h3>
+    <label class="row"><input type="checkbox" id="chkTr"> Mostrar tradução abaixo de cada linha</label>
+    <label class="row2"><span>Traduzir para</span><select id="selLang"></select></label>
+    <div class="keybox">
+      <input type="password" id="inKey" placeholder="Chave da API do DeepL" autocomplete="off" spellcheck="false">
+      <button id="btnKey">Salvar</button>
+    </div>
+    <div id="keyMsg" class="help"></div>
+    <div class="help small">Chave grátis em deepl.com/pro-api (plano "API Free": 500 mil caracteres por mês, dá para centenas de músicas). Ela fica guardada criptografada neste computador. As letras são enviadas ao DeepL para traduzir.</div>
+    <h3>Tema</h3>
+    <div id="themeList" class="list"></div>
+    <h3>Tema próprio</h3>
+    <div class="ct">
+      <input type="text" id="ctName" placeholder="Nome do tema" maxlength="24" autocomplete="off" spellcheck="false">
+      <div class="colors">
+        <label>Fundo 1<input type="color" id="ctC1" value="#1c1c2b"></label>
+        <label>Fundo 2<input type="color" id="ctC2" value="#0b0b12"></label>
+        <label>Texto<input type="color" id="ctFg" value="#ffffff"></label>
+        <label>Destaque<input type="color" id="ctAc" value="#ff6a1a"></label>
+      </div>
+      <select id="ctFont"></select>
+      <div class="ctbtns"><button id="ctSave">Salvar tema</button><button id="ctDel" hidden>Excluir</button></div>
+      <div class="help small" id="ctMsg">Mexa nas cores para ver ao vivo. "Salvar" cria o tema na lista acima.</div>
+    </div>
+    <h3>Fonte da letra</h3>
+    <div id="fontList" class="list"></div>
+    <h3>Diagnóstico</h3>
+    <pre id="diag"></pre>
+    <div class="help small">Arquivo de log: <span id="logPath"></span></div>
+  </aside>
+
+  <script src="fonts.js"></script>
+  <script src="artists.js"></script>
+  <script src="themes.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

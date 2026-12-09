@@ -1,0 +1,27 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  onMedia: (cb) => ipcRenderer.on('media', (_, m) => cb(m)),
+  onWinState: (cb) => ipcRenderer.on('win:state', (_, s) => cb(s)),
+  findLyrics: (meta, force) => ipcRenderer.invoke('lyrics:find', meta, force),
+  getGenres: (artist) => ipcRenderer.invoke('genres:get', artist),
+  getOffsets: () => ipcRenderer.invoke('offsets:get'),
+  setOffset: (key, ms) => ipcRenderer.send('offset:set', key, ms),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  setSettings: (patch) => ipcRenderer.send('settings:set', patch),
+  translateInfo: () => ipcRenderer.invoke('translate:info'),
+  translateSetKey: (key) => ipcRenderer.invoke('translate:setKey', key),
+  translateRun: (payload) => ipcRenderer.invoke('translate:run', payload),
+  logPath: () => ipcRenderer.invoke('log:path'),
+  findCover: (meta) => ipcRenderer.invoke('cover:find', meta),
+  setMini: (on) => ipcRenderer.send('win:mini', on),
+  onSettings: (cb) => ipcRenderer.on('settings:changed', (_, st) => cb(st)),
+  pin: (on) => ipcRenderer.send('win:pin', on),
+  minimize: () => ipcRenderer.send('win:min'),
+  toggleMax: () => ipcRenderer.send('win:toggleMax'),
+  toggleFull: () => ipcRenderer.send('win:toggleFull'),
+  close: () => ipcRenderer.send('win:close'),
+  getBounds: () => ipcRenderer.invoke('win:getBounds'),
+  setBounds: (b) => ipcRenderer.send('win:setBounds', b),
+  getWinState: () => ipcRenderer.invoke('win:getState'),
+});

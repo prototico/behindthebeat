@@ -1,0 +1,188 @@
+:root {
+  --bg: linear-gradient(160deg,#1c1c2b,#0b0b12); --fg: #fff; --dim: rgba(255,255,255,.35);
+  --accent: #fff; --font: "Inter", "Segoe UI", sans-serif; --weight: 700; --transform: none; --fscale: 1;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: transparent; }
+body { color: var(--fg); font-family: "Segoe UI", sans-serif; position: relative; user-select: none; }
+
+/* Fundo: sólido, ou com gradiente transparente da esquerda (letras) para a direita (vazio) */
+#bg { position: fixed; inset: 0; background: var(--bg); transition: background .6s; opacity: var(--bgop, 1); border-radius: 10px; }
+body.maxed #bg { border-radius: 0; }
+body.grad #bg {
+  -webkit-mask-image: var(--mask, linear-gradient(to right, rgba(0,0,0,.97) 0%, rgba(0,0,0,.92) 36%, rgba(0,0,0,.55) 68%, rgba(0,0,0,0) 100%));
+          mask-image: var(--mask, linear-gradient(to right, rgba(0,0,0,.97) 0%, rgba(0,0,0,.92) 36%, rgba(0,0,0,.55) 68%, rgba(0,0,0,0) 100%));
+}
+body.fx-grain #bg::after {
+  content: ""; position: absolute; inset: 0; opacity: .22; mix-blend-mode: overlay; pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
+}
+
+#app { position: relative; height: 100%; display: flex; flex-direction: column; }
+
+/* Barra superior */
+#bar { display: flex; height: 34px; flex: none; align-items: stretch; }
+#drag { flex: 1; -webkit-app-region: drag; display: flex; align-items: center; padding-left: 28px; }
+#brand { font: 700 11px "Segoe UI", sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); opacity: .75; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
+#btns { display: flex; align-items: stretch; background: rgba(0,0,0,.38); border-bottom-left-radius: 8px; }
+#btns .sep { width: 1px; margin: 9px 4px; background: rgba(255,255,255,.18); }
+#btns button {
+  -webkit-app-region: no-drag; background: none; border: 0; color: rgba(255,255,255,.75);
+  width: 40px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+#btns button.win { width: 46px; }
+#btns button:hover { color: #fff; background: rgba(255,255,255,.14); }
+#btns button.close:hover { background: #e81123; color: #fff; }
+#btns button.on { color: var(--accent); }
+
+header { padding: 4px 28px 12px; flex: none; text-shadow: 0 1px 8px rgba(0,0,0,.6); }
+#title { font-size: 20px; font-weight: 700; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#artist { font-size: 13px; color: var(--dim); margin-top: 2px; color: rgba(255,255,255,.6); }
+
+/* Letras */
+#viewport { flex: 1; overflow: hidden; position: relative;
+  -webkit-mask-image: linear-gradient(transparent, #000 15%, #000 85%, transparent);
+          mask-image: linear-gradient(transparent, #000 15%, #000 85%, transparent); }
+#lines { position: absolute; left: 0; right: 0; padding: 0 28px; transition: transform .45s cubic-bezier(.2,.8,.2,1); will-change: transform; }
+.line {
+  font-family: var(--font); font-weight: var(--weight); text-transform: var(--transform);
+  font-size: calc(30px * var(--fscale)); line-height: 1.25; margin: 0 0 22px; max-width: min(82%, 900px);
+  color: var(--dim); transform-origin: left center; transform: scale(.92); opacity: 1;
+  transition: color .3s, transform .3s, opacity .3s; text-shadow: 0 2px 10px rgba(0,0,0,.55);
+}
+.line.active { color: var(--fg); transform: scale(1); opacity: 1; }
+.line.past { opacity: .8; }
+.line.empty { height: 22px; margin-bottom: 0; }
+/* sublinha com a tradução */
+.line .tr {
+  display: block; margin-top: 4px; font-family: "Segoe UI", "Yu Gothic UI", "Malgun Gothic", "Microsoft YaHei UI", sans-serif;
+  font-weight: 500; font-style: italic; text-transform: none; font-size: calc(17px * var(--fscale-tr, 1));
+  line-height: 1.3; color: var(--fg); opacity: .5; transition: opacity .3s;
+}
+.line.active .tr { opacity: .92; }
+body.static-lyrics .line .tr { opacity: .8; }
+body.fx-glow .line.active { text-shadow: 0 0 18px var(--accent), 0 0 40px var(--accent); }
+body.fx-shake .line.active { animation: shake .25s steps(2) 2; }
+@keyframes shake { 0%{transform:translate(0,0)} 25%{transform:translate(-2px,1px)} 50%{transform:translate(2px,-1px)} 100%{transform:translate(0,0)} }
+
+/* Letra estática (sem sincronia): rolagem manual, tudo legível */
+body.static-lyrics #viewport { overflow-y: auto; }
+body.static-lyrics #viewport::-webkit-scrollbar { width: 8px; }
+body.static-lyrics #viewport::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 4px; }
+body.static-lyrics #lines { position: relative; transition: none; transform: none !important; padding-top: 24px; padding-bottom: 60px; }
+body.static-lyrics .line { color: var(--fg); transform: none; opacity: .92; }
+
+/* Mensagens */
+#msg { color: rgba(255,255,255,.7); font: 400 16px "Segoe UI", sans-serif; padding: 40px 0; max-width: min(82%, 520px); text-shadow: 0 1px 8px rgba(0,0,0,.7); }
+#msg .actions { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; }
+#msg button { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 7px 12px; cursor: pointer; font: 600 13px "Segoe UI", sans-serif; }
+#msg button:hover { background: rgba(255,255,255,.22); }
+#banner { margin: 0 0 18px; font: 600 12px "Segoe UI", sans-serif; color: var(--accent); opacity: .9; }
+#banner button { margin-left: 8px; background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 4px 9px; cursor: pointer; font: 600 11px "Segoe UI", sans-serif; }
+
+footer { flex: none; display: flex; gap: 14px; align-items: center; padding: 8px 28px 14px; font: 400 11px "Segoe UI", sans-serif; color: rgba(255,255,255,.55); text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+footer .hint { margin-left: auto; opacity: .8; }
+
+/* Painel de temas e fontes */
+#panel {
+  position: fixed; top: 36px; right: 8px; width: 320px; max-height: calc(100% - 52px); overflow-y: auto; z-index: 20;
+  background: rgba(18,18,24,.97); color: #eee; border: 1px solid rgba(255,255,255,.14); border-radius: 10px;
+  padding: 10px 12px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.6); font: 13px "Segoe UI", sans-serif;
+}
+#panel[hidden] { display: none; }
+#panel::-webkit-scrollbar { width: 8px; }
+#panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,.2); border-radius: 4px; }
+#panel h3 { font: 700 11px "Segoe UI", sans-serif; letter-spacing: .12em; text-transform: uppercase; color: rgba(255,255,255,.5); margin: 14px 2px 6px; }
+#panel .row { display: flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: pointer; }
+#panel .list { display: flex; flex-direction: column; gap: 3px; }
+#panel .item {
+  display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer; color: #eee;
+  background: rgba(255,255,255,.04); border: 1px solid transparent; border-radius: 7px; padding: 6px 8px;
+}
+#panel .item:hover { background: rgba(255,255,255,.1); }
+#panel .item.sel { border-color: var(--sel, #fff); background: rgba(255,255,255,.12); }
+#panel .sw { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid; }
+#panel .item .sub { margin-left: auto; font-size: 11px; color: rgba(255,255,255,.45); white-space: nowrap; }
+#panel .fitem { font-size: 17px; }
+#panel .fitem small { font: 400 11px "Segoe UI", sans-serif; color: rgba(255,255,255,.45); margin-left: auto; }
+
+/* Alças para redimensionar (a janela é transparente, então o redimensionamento é manual) */
+.rz { position: fixed; z-index: 30; -webkit-app-region: no-drag; }
+.rz-n  { top: 0; left: 12px; right: 12px; height: 5px; cursor: ns-resize; }
+.rz-s  { bottom: 0; left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.rz-e  { right: 0; top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.rz-w  { left: 0; top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.rz-ne { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.rz-nw { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+.rz-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+.rz-sw { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+body.maxed .rz { display: none; }
+
+/* painel: tradução e diagnóstico */
+#panel .row2 { display: flex; align-items: center; gap: 8px; padding: 6px 2px; }
+#panel .row2 span { color: rgba(255,255,255,.7); }
+#panel select, #panel input[type=password] {
+  background: #23232d; color: #eee; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 6px 8px; font: 13px "Segoe UI", sans-serif;
+}
+#panel select { flex: 1; }
+#panel .keybox { display: flex; gap: 6px; margin: 6px 0 4px; }
+#panel .keybox input { flex: 1; min-width: 0; }
+#panel .keybox button { background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 6px 12px; cursor: pointer; font: 600 12px "Segoe UI", sans-serif; }
+#panel .keybox button:hover { background: rgba(255,255,255,.24); }
+#panel .keybox button:disabled { opacity: .5; cursor: wait; }
+#panel .help { font-size: 12px; color: rgba(255,255,255,.6); padding: 2px 2px 4px; line-height: 1.35; user-select: text; }
+#panel .help.small { font-size: 11px; color: rgba(255,255,255,.4); }
+#panel .help.ok { color: #6ee7a0; }
+#panel .help.err { color: #ff8a80; }
+#panel pre { font: 11px Consolas, monospace; color: rgba(255,255,255,.75); background: rgba(255,255,255,.05); border-radius: 6px; padding: 8px; white-space: pre-wrap; word-break: break-word; user-select: text; }
+#logPath { user-select: text; word-break: break-all; }
+
+/* Clicar fora do painel ⚙ fecha o painel. O fundo cobre a janela toda (inclusive a barra de arrastar); os botões ficam acima. */
+#scrim { position: fixed; inset: 0; z-index: 15; -webkit-app-region: no-drag; }
+#scrim[hidden] { display: none; }
+#btns { position: relative; z-index: 16; }
+
+/* Borda preta fina (liga/desliga no painel) */
+#frame { position: fixed; inset: 0; border: 1px solid #000; border-radius: 10px; pointer-events: none; z-index: 40; }
+body:not(.border) #frame { display: none; }
+body.maxed #frame { border-radius: 0; }
+
+/* Capa do álbum */
+header { display: flex; align-items: center; gap: 14px; }
+header .hd { min-width: 0; flex: 1; }
+#cover { flex: none; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; box-shadow: 0 4px 16px rgba(0,0,0,.55); }
+#cover[hidden] { display: none; }
+
+/* Painel: sliders e tema próprio */
+#panel .sl span { flex: none; width: 128px; }
+#panel input[type=range] { flex: 1; min-width: 0; accent-color: #ff8a3d; }
+#panel output { flex: none; width: 38px; text-align: right; color: rgba(255,255,255,.6); font-size: 12px; }
+#panel .ct { display: flex; flex-direction: column; gap: 8px; }
+#panel .ct input[type=text] { background: #23232d; color: #eee; border: 1px solid rgba(255,255,255,.18); border-radius: 6px; padding: 6px 8px; font: 13px "Segoe UI", sans-serif; }
+#panel .colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+#panel .colors label { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: rgba(255,255,255,.6); }
+#panel .colors input[type=color] { width: 100%; height: 30px; padding: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 6px; background: none; cursor: pointer; }
+#panel .ctbtns { display: flex; gap: 8px; }
+#panel .ctbtns button { flex: 1; background: rgba(255,255,255,.14); color: #fff; border: 1px solid rgba(255,255,255,.25); border-radius: 6px; padding: 7px 12px; cursor: pointer; font: 600 12px "Segoe UI", sans-serif; }
+#panel .ctbtns button:hover { background: rgba(255,255,255,.24); }
+#panel .ctbtns #ctDel { flex: none; color: #ff8a80; }
+#panel .ctbtns button[hidden] { display: none; }
+
+/* Modo "só a linha atual": faixa fina, só a linha cantada (+ tradução). Arraste por qualquer ponto. */
+/* os botões ficam sempre visíveis (áreas de arrastar não recebem :hover no Electron, então não dá para mostrar só ao passar o mouse) */
+body.mini #bar { height: 24px; position: absolute; top: 0; right: 0; left: 0; z-index: 17; pointer-events: none; }
+body.mini #btns { pointer-events: auto; border-bottom-left-radius: 8px; border-top-right-radius: 9px; background: rgba(0,0,0,.45); }
+body.mini #btns button { color: rgba(255,255,255,.85); }
+body.mini #brand, body.mini header, body.mini footer, body.mini #btnSet, body.mini #btnMax, body.mini #btnPin, body.mini #btns .sep { display: none; }
+body.mini #btns button { width: 30px; } body.mini #btns button.win { width: 34px; }
+body.mini #app { justify-content: center; }
+body.mini #viewport { flex: 1; -webkit-app-region: drag; -webkit-mask-image: none; mask-image: none; }
+body.mini #lines { top: 0; bottom: 0; padding: 0 22px; display: flex; flex-direction: column; justify-content: center; transform: none !important; transition: none; }
+body.mini .line { display: none; margin: 0; max-width: 100%; font-size: calc(26px * var(--fscale)); transform: none; text-align: center; }
+body.mini .line.active { display: block; color: var(--fg); }
+body.mini .line .tr { font-size: calc(15px * var(--fscale-tr, 1)); }
+body.mini #msg { padding: 8px 0; margin: 0 auto; font-size: 14px; max-width: 100%; text-align: center; }
+body.mini #banner { display: none; }
+body.mini.static-lyrics .line { display: none !important; }
+body.mini.static-lyrics #lines::before { content: "Letra sem sincronia — saia do modo mini para ler"; color: rgba(255,255,255,.6); font: 400 14px "Segoe UI", sans-serif; text-align: center; }
+body.mini #btnMini { color: var(--accent); }

@@ -1,0 +1,76 @@
+{
+  "name": "behindthebeat",
+  "productName": "BehindTheBeat",
+  "version": "1.2.1",
+  "description": "BehindTheBeat - letras sincronizadas para qualquer player do Windows",
+  "main": "main.js",
+  "author": "BehindTheBeat",
+  "scripts": {
+    "postinstall": "node scripts/copy-fonts.js",
+    "prestart": "node scripts/copy-fonts.js",
+    "start": "electron .",
+    "predist": "node scripts/copy-fonts.js",
+    "dist": "electron-builder --win"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8",
+    "@fontsource/inter": "^5.0.0",
+    "@fontsource/montserrat": "^5.0.0",
+    "@fontsource/poppins": "^5.0.0",
+    "@fontsource/nunito": "^5.0.0",
+    "@fontsource/quicksand": "^5.0.0",
+    "@fontsource/fredoka": "^5.0.0",
+    "@fontsource/rubik": "^5.0.0",
+    "@fontsource/space-grotesk": "^5.0.0",
+    "@fontsource/oswald": "^5.0.0",
+    "@fontsource/anton": "^5.0.0",
+    "@fontsource/bebas-neue": "^5.0.0",
+    "@fontsource/teko": "^5.0.0",
+    "@fontsource/barlow-condensed": "^5.0.0",
+    "@fontsource/staatliches": "^5.0.0",
+    "@fontsource/archivo-black": "^5.0.0",
+    "@fontsource/russo-one": "^5.0.0",
+    "@fontsource/allerta-stencil": "^5.0.0",
+    "@fontsource/special-elite": "^5.0.0",
+    "@fontsource/courier-prime": "^5.0.0",
+    "@fontsource/permanent-marker": "^5.0.0",
+    "@fontsource/playfair-display": "^5.0.0",
+    "@fontsource/lora": "^5.0.0",
+    "@fontsource/cinzel": "^5.0.0",
+    "@fontsource/alfa-slab-one": "^5.0.0",
+    "@fontsource/orbitron": "^5.0.0",
+    "@fontsource/share-tech-mono": "^5.0.0",
+    "@fontsource/righteous": "^5.0.0"
+  },
+  "build": {
+    "appId": "com.local.behindthebeat",
+    "productName": "BehindTheBeat",
+    "asarUnpack": [
+      "smtc.ps1"
+    ],
+    "files": [
+      "main.js",
+      "preload.js",
+      "lyrics.js",
+      "translate.js",
+      "smtc.ps1",
+      "assets/**/*",
+      "renderer/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false,
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "BehindTheBeat",
+      "artifactName": "BehindTheBeat-Setup-${version}.${ext}"
+    }
+  }
+}
