@@ -33,6 +33,7 @@ npm run dist       # instalador NSIS em dist/ (BehindTheBeat-Setup-<versão>.exe
 npm run dist:zip   # alternativa sem NSIS (dist/BehindTheBeat-<versão>-win.zip)
 npm run dist:dir   # só a pasta dist/win-unpacked (rápido, para testar o empacotamento)
 ```
+Releases: `.github/workflows/release.yml` roda num Windows do GitHub. Ao **publicar** um release (tag `vX.Y.Z` igual à versão do `package.json`, senão falha de propósito), gera o Setup .exe e o .zip e anexa ao release. Também dá para rodar à mão (Actions → "Gerar app para Windows") e baixar em Artifacts. Antes de um release: subir a versão (`npm version X.Y.Z --no-git-tag-version`) e dar push. A sessão de nuvem do Claude não consegue criar releases nem enviar tags: quem publica é o usuário, pelo site.
 Se `dist/` ficar sem o `Setup .exe` (só `win-unpacked` + `.nsis.7z`), a etapa do makensis falhou (suspeita: antivírus apagando o exe, ainda não confirmado). `dist\win-unpacked\BehindTheBeat.exe` funciona sem instalar.
 Como o NSIS funciona (observado no build pelo Linux): o electron-builder compila um .exe pequeno (~150 KB) **no mesmo caminho do instalador final** (`dist/BehindTheBeat-Setup-<versão>.exe`) e o **executa** para extrair o desinstalador; só depois empacota o app (`.nsis.7z`) e roda o makensis final, que sobrescreve esse .exe. Um antivírus que bloqueie/apague esse .exe recém-criado ou o final explicaria o sintoma, mas isso não foi confirmado. No Linux essa execução exige `wine` (no contêiner de nuvem o wine trava, então lá só dá `dist:zip`).
 

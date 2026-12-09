@@ -1,0 +1,85 @@
+# Gera o app numa máquina Windows do GitHub.
+#  - Ao PUBLICAR um release: gera o instalador (Setup .exe) e o .zip e anexa os dois ao release.
+#  - Manualmente (aba Actions → "Gerar app para Windows" → Run workflow): gera os mesmos arquivos e deixa
+#    para baixar em "Artifacts" na página da execução (bom para testar sem criar release).
+name: Gerar app para Windows
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write          # para anexar os arquivos ao release
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Conferir se a tag bate com a versão do package.json
+        if: github.event_name == 'release'
+        shell: bash
+        run: |
+          tag="${{ github.event.release.tag_name }}"
+          ver="v$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$ver" ]; then
+            echo "::error::A tag do release ($tag) não bate com a versão do package.json ($ver). Atualize a versão antes de publicar."
+            exit 1
+          fi
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Testes
+        run: npm test
+
+      - name: Gerar instalador e zip
+        shell: bash
+        run: npx electron-builder --win nsis zip --publish never
+        env:
+          DEBUG: electron-builder      # saída completa: se o NSIS falhar, o erro aparece aqui
+
+      - name: Listar o que foi gerado
+        if: always()
+        shell: bash
+        run: ls -la dist || true
+
+      - name: Anexar ao release
+        if: github.event_name == 'release'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/*.exe dist/*.zip --clobber
+
+      - name: Guardar os arquivos (execução manual)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: BehindTheBeat-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Guardar o log do build (se falhar)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-debug
+          path: dist/builder-debug.yml
+          if-no-files-found: ignore
