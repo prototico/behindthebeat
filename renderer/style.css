@@ -24,7 +24,8 @@ body.fx-grain #bg::after {
 #bar { display: flex; height: 34px; flex: none; align-items: stretch; }
 #drag { flex: 1; -webkit-app-region: drag; display: flex; align-items: center; padding-left: 28px; }
 #brand { font: 700 11px "Segoe UI", sans-serif; letter-spacing: .18em; text-transform: uppercase; color: var(--accent); opacity: .75; text-shadow: 0 1px 6px rgba(0,0,0,.7); }
-#btns { display: flex; align-items: stretch; background: rgba(0,0,0,.38); border-bottom-left-radius: 8px; }
+#btns { display: flex; align-items: stretch; background: rgba(0,0,0,.38); border-bottom-left-radius: 8px; border-top-right-radius: 10px; overflow: hidden; }
+body.maxed #btns { border-top-right-radius: 0; }   /* maximizada não tem canto arredondado */
 #btns .sep { width: 1px; margin: 9px 4px; background: rgba(255,255,255,.18); }
 #btns button {
   -webkit-app-region: no-drag; background: none; border: 0; color: rgba(255,255,255,.75);
@@ -171,7 +172,7 @@ header .hd { min-width: 0; flex: 1; }
 /* Modo "só a linha atual": faixa fina, só a linha cantada (+ tradução). Arraste por qualquer ponto. */
 /* os botões ficam sempre visíveis (áreas de arrastar não recebem :hover no Electron, então não dá para mostrar só ao passar o mouse) */
 body.mini #bar { height: 24px; position: absolute; top: 0; right: 0; left: 0; z-index: 17; pointer-events: none; }
-body.mini #btns { pointer-events: auto; border-bottom-left-radius: 8px; border-top-right-radius: 9px; background: rgba(0,0,0,.45); }
+body.mini #btns { pointer-events: auto; border-bottom-left-radius: 8px; background: rgba(0,0,0,.45); }
 body.mini #btns button { color: rgba(255,255,255,.85); }
 body.mini #brand, body.mini header, body.mini footer, body.mini #btnSet, body.mini #btnMax, body.mini #btnPin, body.mini #btns .sep { display: none; }
 body.mini #btns button { width: 30px; } body.mini #btns button.win { width: 34px; }
