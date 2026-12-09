@@ -1,6 +1,6 @@
 # BehindTheBeat — contexto para o Claude Code
 
-App de letras para Windows (Electron 33) que detecta o que está tocando em qualquer player (Spotify, YouTube Music, SoundCloud…) e mostra a letra sincronizada. Uso pessoal, **sem anúncios**. Versão atual: 1.2.1. O usuário fala português (Brasil) — responda em português.
+App de letras para Windows (Electron 33) que detecta o que está tocando em qualquer player (Spotify, YouTube Music, SoundCloud…) e mostra a letra sincronizada. Uso pessoal, **sem anúncios**. Versão atual: 1.3.0. O usuário fala português (Brasil) — responda em português.
 
 ## Regras do produto (não quebrar)
 - **Nunca mostrar letra dessincronizada.** Só exibe letra sincronizada se a duração bater (±2 s, `MAX_DIFF` em `lyrics.js`). Versão com duração diferente só aparece por escolha do usuário ("usar mesmo assim").
