@@ -10,7 +10,9 @@
     "prestart": "node scripts/copy-fonts.js",
     "start": "electron .",
     "predist": "node scripts/copy-fonts.js",
-    "dist": "electron-builder --win"
+    "dist": "electron-builder --win",
+    "dist:zip": "electron-builder --win zip",
+    "dist:dir": "electron-builder --win dir"
   },
   "devDependencies": {
     "electron": "^33.0.0",

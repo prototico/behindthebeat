@@ -27,9 +27,11 @@ App de letras para Windows (Electron 33) que detecta o que está tocando em qual
 npm install
 npm start          # roda o app
 npm run dist       # instalador NSIS em dist/ (BehindTheBeat-Setup-<versão>.exe)
-npm run dist:zip   # alternativa sem NSIS (zip com o app)
+npm run dist:zip   # alternativa sem NSIS (dist/BehindTheBeat-<versão>-win.zip)
+npm run dist:dir   # só a pasta dist/win-unpacked (rápido, para testar o empacotamento)
 ```
 Se `dist/` ficar sem o `Setup .exe` (só `win-unpacked` + `.nsis.7z`), a etapa do makensis falhou (suspeita: antivírus apagando o exe, ainda não confirmado). `dist\win-unpacked\BehindTheBeat.exe` funciona sem instalar.
+Como o NSIS funciona: o electron-builder primeiro compila e **executa** um .exe temporário para gerar o desinstalador, enquanto em paralelo cria o `.nsis.7z`; depois roda o makensis final. Falha em qualquer uma dessas etapas deixa exatamente `win-unpacked` + `.nsis.7z`. No Linux essa execução exige `wine` (no contêiner de nuvem o wine trava, então lá só dá `dist:zip`).
 
 ## O que NÃO foi verificado em Windows real
 Tudo foi testado só com mocks (Electron simulado + Playwright com `window.api` falso); o ambiente de desenvolvimento original não alcançava LRCLIB/NetEase/iTunes. Confirmar no PC do usuário: preview de encaixe (z-order do overlay), bandeja, modo mini (botões clicáveis), posição salva, NetEase/iTunes com resposta real, e o caso "Te Amo, Te Odeio" (DUPÊ) que aparecia sem letra. Para diagnóstico: painel ⚙ → Diagnóstico (linha "Letra: …") e o arquivo de log.
