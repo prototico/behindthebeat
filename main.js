@@ -1,9 +1,10 @@
-const { app, BrowserWindow, ipcMain, screen, safeStorage, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, safeStorage, Tray, Menu, nativeImage, nativeTheme, systemPreferences } = require('electron');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const lyrics = require('./lyrics');
 const translate = require('./translate');
+const snap = require('./snap');
 
 let win, ps;
 let quitting = false;
@@ -13,7 +14,6 @@ let tray = null;
 let restoreBounds = null;          // tamanho/posição antes de maximizar ou encaixar
 const MIN_W = 360, MIN_H = 360;
 const MINI_MIN_W = 260, MINI_MIN_H = 64;   // tamanho mínimo no modo "só a linha atual"
-const SNAP_PX = 6;                 // distância da borda do monitor para encaixar ao soltar a janela
 
 // ── Log (userData/behindthebeat.log) — ajuda a entender bugs de detecção ──
 let logFile = null;
@@ -129,7 +129,7 @@ function setMini(on) {
   markProgrammatic();
   if (on) {
     lyrics.setSettings({ bounds: restoreBounds || win.getBounds() });
-    restoreBounds = null;
+    restoreBounds = null; snappedRect = null;
     mini = true;
     win.setBounds(validBounds(gs('miniBounds'), MINI_MIN_W, MINI_MIN_H) || defaultMiniBounds());
   } else {
@@ -176,115 +176,158 @@ function toggleSize(mode) {
   const st = sizeState();
   if (st === mode) {
     if (restoreBounds) win.setBounds(restoreBounds);
-    restoreBounds = null;
+    restoreBounds = null; snappedRect = null;
     applyTop(false);
   } else {
     if (!restoreBounds) restoreBounds = win.getBounds();
-    win.setBounds(rects()[mode]);
+    snappedRect = rects()[mode];
+    win.setBounds(snappedRect);
     applyTop(mode === 'full');
   }
   persistBounds();
   setTimeout(sendState, 60);
 }
 
-// Encaixe nas bordas (como o Aero Snap), com pré-visualização enquanto você arrasta:
-//   topo → maximiza · esquerda/direita → metade da tela. Solte para encaixar.
-// Arrastar uma janela maximizada/encaixada para longe volta ao tamanho de antes.
+// ── Encaixe nas bordas, no estilo do Windows 11 (geometria em snap.js) ──
+// Enquanto você arrasta: pré-visualização da área (cresce a partir do cursor) e, no alto da tela, o menu de layouts.
+// Ao soltar: encaixa. Arrastar uma janela encaixada/maximizada para longe volta ao tamanho de antes.
 let ignoreMoveUntil = 0;           // ignora eventos de "move" causados por nós mesmos (setBounds)
 function markProgrammatic() { ignoreMoveUntil = Date.now() + 400; }
+let snappedRect = null;            // área em que nós encaixamos/maximizamos a janela (para saber quando restaurar)
 
-function snapZone(p) {
-  const d = screen.getDisplayNearestPoint(p);
-  const full = d.bounds, wa = d.workArea;
-  const half = Math.round(wa.width / 2);
-  if (p.y <= full.y + SNAP_PX) return { kind: 'topo', rect: { ...wa }, display: d };
-  if (p.x <= full.x + SNAP_PX) return { kind: 'esquerda', rect: { x: wa.x, y: wa.y, width: half, height: wa.height }, display: d };
-  if (p.x >= full.x + full.width - SNAP_PX - 1) return { kind: 'direita', rect: { x: wa.x + half, y: wa.y, width: wa.width - half, height: wa.height }, display: d };
-  return null;
+const PREVIEW_INSET = 6;           // folga entre a pré-visualização e a borda da área, como no Windows
+const MENU_SHADOW = 16;            // margem da janela do menu para a sombra caber
+
+function winTheme() {
+  let dark = true, accent = '#0078d4';
+  try { dark = nativeTheme.shouldUseDarkColors; } catch {}
+  try {
+    const a = systemPreferences.getAccentColor && systemPreferences.getAccentColor();   // "rrggbbaa" no Windows
+    if (/^[0-9a-f]{6}/i.test(a || '')) accent = '#' + a.slice(0, 6);
+  } catch {}
+  return { dark, accent };
 }
 
-// Janela-fantasma transparente e "atravessável" que desenha o retângulo de pré-visualização
-const PREVIEW_INSET = 6;
-const OVERLAY_HTML = `<!doctype html><meta charset="utf-8"><body style="margin:0;background:transparent;overflow:hidden">
-<div id="z" style="position:fixed;left:0;top:0;width:0;height:0;opacity:0;box-sizing:border-box;border-radius:10px;
-border:1px solid rgba(255,255,255,.6);background:rgba(255,255,255,.16);box-shadow:0 0 0 1px rgba(0,0,0,.28),0 8px 30px rgba(0,0,0,.25);
-transition:left .16s cubic-bezier(.2,.8,.2,1),top .16s cubic-bezier(.2,.8,.2,1),width .16s cubic-bezier(.2,.8,.2,1),height .16s cubic-bezier(.2,.8,.2,1),opacity .14s"></div>
-<script>window.setZone=function(x,y,w,h,v){var z=document.getElementById('z');z.style.left=x+'px';z.style.top=y+'px';z.style.width=w+'px';z.style.height=h+'px';z.style.opacity=v?1:0;};</script>`;
-let overlay = null, overlayReady = false, overlayShown = false, overlayZone = null, overlayKey = '';
+// Janelas auxiliares: transparentes, sem foco e "atravessáveis" pelo mouse.
+// preview = do tamanho do monitor, fica ATRÁS da janela arrastada; menu = só o tamanho do menu, fica POR CIMA de tudo.
+let preview = null, menu = null;
+const alive = (h) => !!(h && h.win && !h.win.isDestroyed());
+function helperWindow(file, onTop) {
+  const w = new BrowserWindow({
+    width: 100, height: 100, frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
+    resizable: false, movable: false, focusable: false, skipTaskbar: true, show: false, fullscreenable: false,
+    webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false },
+  });
+  w.setIgnoreMouseEvents(true);
+  if (onTop) w.setAlwaysOnTop(true, 'screen-saver');
+  const h = { win: w, ready: false, shown: false, queue: [], hideT: null };
+  w.webContents.once('did-finish-load', () => { h.ready = true; const q = h.queue; h.queue = []; q.forEach((js) => exec(h, js)); });
+  w.loadFile(path.join(__dirname, 'renderer', file));
+  return h;
+}
+function exec(h, js) {
+  if (!alive(h)) return;
+  if (!h.ready) { h.queue.push(js); return; }
+  h.win.webContents.executeJavaScript(js).catch(() => {});
+}
+function fitTo(h, r) {
+  const b = h.win.getBounds();
+  if (b.x !== r.x || b.y !== r.y || b.width !== r.width || b.height !== r.height) h.win.setBounds(r);
+}
+function ensureHelpers() {
+  if (!alive(preview)) preview = helperWindow('snap-preview.html', false);
+  if (!alive(menu)) menu = helperWindow('snap-menu.html', true);
+}
+function destroyHelpers() {
+  for (const h of [preview, menu]) if (alive(h)) h.win.destroy();
+  preview = menu = null;
+}
 
-function overlayAlive() { return overlay && !overlay.isDestroyed(); }
-function ensureOverlay(display) {
-  if (!overlayAlive()) {
-    overlayReady = false;
-    overlay = new BrowserWindow({
-      x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
-      frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false, resizable: false, movable: false,
-      focusable: false, skipTaskbar: true, show: false, fullscreenable: false,
-      webPreferences: { sandbox: true, contextIsolation: true },
-    });
-    overlay.setIgnoreMouseEvents(true);
-    overlay.on('closed', () => { overlay = null; overlayReady = false; overlayShown = false; });
-    overlay.webContents.once('did-finish-load', () => { overlayReady = true; applyOverlayZone(); });
-    overlay.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(OVERLAY_HTML));
-  } else {
-    const b = overlay.getBounds(), d = display.bounds;
-    if (b.x !== d.x || b.y !== d.y || b.width !== d.width || b.height !== d.height) overlay.setBounds(d);
-  }
-}
-function applyOverlayZone() {
-  if (!overlayAlive() || !overlayReady) return;
-  let js = 'window.setZone(0,0,0,0,false)';
-  if (overlayZone) {
-    const r = overlayZone.rect, o = overlayZone.display.bounds, i = PREVIEW_INSET;
-    js = `window.setZone(${r.x - o.x + i},${r.y - o.y + i},${r.width - 2 * i},${r.height - 2 * i},true)`;
-  }
-  overlay.webContents.executeJavaScript(js).catch(() => {});
-}
-function showPreview(zone) {
+let previewKey = '';
+function showPreview(zone, p) {
   const key = `${zone.kind}|${zone.display.id}`;
-  if (overlayShown && key === overlayKey) return;
-  overlayKey = key; overlayZone = zone;
-  ensureOverlay(zone.display);
-  applyOverlayZone();
-  if (!overlayShown) {
-    overlayShown = true;
-    overlay.showInactive();
+  if (preview.shown && key === previewKey) return;
+  previewKey = key;
+  const o = zone.display.bounds, r = zone.rect, i = PREVIEW_INSET;
+  fitTo(preview, o);
+  const z = { visible: true, x: r.x - o.x + i, y: r.y - o.y + i, w: r.width - 2 * i, h: r.height - 2 * i, cx: p.x - o.x, cy: p.y - o.y };
+  exec(preview, `setTheme(${winTheme().dark});setZone(${JSON.stringify(z)})`);
+  if (!preview.shown) {
+    preview.shown = true;
+    clearTimeout(preview.hideT);
+    preview.win.showInactive();
     try { win.moveTop(); } catch {}          // a janela que você arrasta fica por cima da pré-visualização
   }
 }
 function hidePreview() {
-  if (!overlayShown) return;
-  overlayShown = false; overlayZone = null; overlayKey = '';
-  applyOverlayZone();
-  setTimeout(() => { if (!overlayShown && overlayAlive()) overlay.hide(); }, 220);
+  if (!alive(preview) || !preview.shown) return;
+  preview.shown = false; previewKey = '';
+  exec(preview, 'setZone(null)');
+  clearTimeout(preview.hideT);
+  preview.hideT = setTimeout(() => { if (alive(preview) && !preview.shown) preview.win.hide(); }, 200);
+}
+
+let menuKey = '', menuHot = '', menuOpen = false;
+function showMenu(g, d, hover) {
+  const hot = hover ? `${hover.li}.${hover.ci}` : '';
+  const key = `${d.id}|${g.rect.x},${g.rect.y},${g.rect.width},${g.rect.height}`;
+  if (!menu.shown || key !== menuKey) {
+    menuKey = key; menuHot = hot;
+    const s = MENU_SHADOW, wb = { x: g.rect.x - s, y: g.rect.y - s, width: g.rect.width + 2 * s, height: g.rect.height + 2 * s };
+    fitTo(menu, wb);
+    const rel = {
+      panel: { x: s, y: s, width: g.rect.width, height: g.rect.height },
+      cells: g.cells.map((c) => ({ li: c.li, ci: c.ci, rect: { x: c.rect.x - wb.x, y: c.rect.y - wb.y, width: c.rect.width, height: c.rect.height } })),
+    };
+    const { dark, accent } = winTheme();
+    exec(menu, `build(${JSON.stringify(rel)},${dark},${JSON.stringify(accent)});setHot(${JSON.stringify(hot)});requestAnimationFrame(function(){setOn(true)})`);
+    if (!menu.shown) { menu.shown = true; clearTimeout(menu.hideT); menu.win.showInactive(); }
+  } else if (hot !== menuHot) {
+    menuHot = hot;
+    exec(menu, `setHot(${JSON.stringify(hot)})`);
+  }
+}
+function hideMenu() {
+  if (!alive(menu) || !menu.shown) return;
+  menu.shown = false; menuKey = ''; menuHot = '';
+  exec(menu, 'setOn(false)');
+  clearTimeout(menu.hideT);
+  menu.hideT = setTimeout(() => { if (alive(menu) && !menu.shown) menu.win.hide(); }, 200);
 }
 
 // durante o arrasto (evento "move" dispara continuamente): mostra para onde a janela vai encaixar
 function onWindowMoving() {
   if (mini || Date.now() < ignoreMoveUntil) return;
-  const zone = snapZone(screen.getCursorScreenPoint());
-  if (zone) showPreview(zone); else hidePreview();
+  const p = screen.getCursorScreenPoint();
+  const r = snap.pick(p, screen.getDisplayNearestPoint(p), menuOpen);
+  ensureHelpers();
+  menuOpen = !!r.menu;
+  if (r.menu) showMenu(r.menu, screen.getDisplayNearestPoint(p), r.hover); else hideMenu();
+  if (r.zone) showPreview(r.zone, p); else hidePreview();
 }
 
 // ao soltar (evento "moved"): encaixa de verdade
 function onWindowMoved() {
-  hidePreview();
+  const wasOpen = menuOpen;
+  menuOpen = false;
+  hidePreview(); hideMenu();
   if (!win || win.isDestroyed()) return;
   if (mini) { persistBounds(); return; }
   const p = screen.getCursorScreenPoint();
-  const wa = screen.getDisplayNearestPoint(p).workArea;
+  const d = screen.getDisplayNearestPoint(p), wa = d.workArea;
   const b = win.getBounds();
-  const zone = snapZone(p);
+  const { zone } = snap.pick(p, d, wasOpen);
 
   if (zone) {
     if (!restoreBounds) restoreBounds = b;
+    snappedRect = zone.rect;
     markProgrammatic();
     win.setBounds(zone.rect);
     log(`[janela] encaixou (${zone.kind})`);
-  } else if (restoreBounds && b.height >= wa.height - 4 && (b.width >= wa.width - 4 || Math.abs(b.width - wa.width / 2) <= 4)) {
+  } else if (restoreBounds && snappedRect && Math.abs(b.width - snappedRect.width) <= 4 && Math.abs(b.height - snappedRect.height) <= 4) {
     // estava encaixada/maximizada e foi arrastada para o meio: volta ao tamanho original sob o cursor
     const rb = restoreBounds;
-    restoreBounds = null;
+    restoreBounds = null; snappedRect = null;
     markProgrammatic();
     win.setBounds({
       x: Math.min(Math.max(p.x - Math.round(rb.width / 2), wa.x), wa.x + wa.width - rb.width),
@@ -336,7 +379,8 @@ if (gotLock) app.whenReady().then(() => {
   win.on('move', () => { clearTimeout(t); t = setTimeout(sendState, 120); });
   win.on('move', onWindowMoving);
   win.on('moved', onWindowMoved);
-  win.on('closed', () => { if (overlayAlive()) overlay.destroy(); });
+  win.on('closed', destroyHelpers);
+  setTimeout(() => { if (win && !win.isDestroyed()) ensureHelpers(); }, 1500);   // já deixa prontas (o 1º arrasto não atrasa)
   win.on('close', (e) => { if (!quitting && gs('closeToTray', false) && tray) { e.preventDefault(); win.hide(); } });
   win.on('show', updateTray); win.on('hide', updateTray); win.on('minimize', updateTray); win.on('restore', updateTray);
   win.on('resized', persistBounds);
@@ -396,7 +440,7 @@ if (gotLock) app.whenReady().then(() => {
   ipcMain.handle('win:getBounds', () => win.getBounds());
   ipcMain.on('win:setBounds', (_, b) => {
     if (!win || win.isDestroyed() || !b) return;
-    restoreBounds = null;                                  // redimensionou à mão: o "tamanho anterior" não vale mais
+    restoreBounds = null; snappedRect = null;              // redimensionou à mão: o "tamanho anterior" não vale mais
     markProgrammatic();
     win.setBounds({
       x: Math.round(b.x), y: Math.round(b.y),
@@ -407,5 +451,5 @@ if (gotLock) app.whenReady().then(() => {
   ipcMain.handle('win:getState', () => sizeState());
 });
 
-app.on('before-quit', () => { quitting = true; if (win && !win.isDestroyed() && win.isVisible()) { lyrics.setSettings({ [mini ? 'miniBounds' : 'bounds']: mini ? win.getBounds() : (restoreBounds || win.getBounds()) }); } lyrics.flushCache(); if (overlayAlive()) overlay.destroy(); });
+app.on('before-quit', () => { quitting = true; if (win && !win.isDestroyed() && win.isVisible()) { lyrics.setSettings({ [mini ? 'miniBounds' : 'bounds']: mini ? win.getBounds() : (restoreBounds || win.getBounds()) }); } lyrics.flushCache(); destroyHelpers(); });
 app.on('window-all-closed', () => { quitting = true; if (ps) ps.kill(); if (tray && !tray.isDestroyed()) tray.destroy(); app.quit(); });

@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Menu de layouts (estilo Snap Layouts do Windows 11). Janela transparente e "atravessável": quem decide a área
+     sob o cursor é o main.js (snap.js); aqui só desenha. -->
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  #m {
+    position: absolute; box-sizing: border-box; border-radius: 8px; opacity: 0; transform: translateY(-12px);
+    transition: opacity .14s linear, transform .22s cubic-bezier(.1,.9,.2,1);
+  }
+  #m.on { opacity: 1; transform: none; }
+  body.dark #m  { background: rgba(36,36,36,.96); border: 1px solid rgba(255,255,255,.10); box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+  body.light #m { background: rgba(249,249,249,.97); border: 1px solid rgba(0,0,0,.10); box-shadow: 0 8px 24px rgba(0,0,0,.22); }
+  .c { position: absolute; box-sizing: border-box; border-radius: 3px; transition: background .08s; }
+  body.dark .c  { background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.08); }
+  body.light .c { background: rgba(0,0,0,.07); border: 1px solid rgba(0,0,0,.14); }
+  .c.hot { background: var(--ac) !important; border-color: var(--ac) !important; }
+</style>
+<body class="dark"><div id="m"></div>
+<script>
+  var m = document.getElementById('m'), cells = [];
+  // g: { panel: {x,y,width,height}, cells: [{li,ci,rect}] } relativos à janela; dark; accent ('#rrggbb')
+  window.build = function (g, dark, accent) {
+    document.body.className = dark ? 'dark' : 'light';
+    document.body.style.setProperty('--ac', accent);
+    m.style.left = g.panel.x + 'px'; m.style.top = g.panel.y + 'px'; m.style.width = g.panel.width + 'px'; m.style.height = g.panel.height + 'px';
+    m.innerHTML = ''; cells = [];
+    g.cells.forEach(function (c) {
+      var d = document.createElement('div'); d.className = 'c';
+      d.style.left = (c.rect.x - g.panel.x) + 'px'; d.style.top = (c.rect.y - g.panel.y) + 'px';
+      d.style.width = c.rect.width + 'px'; d.style.height = c.rect.height + 'px';
+      d.dataset.k = c.li + '.' + c.ci; m.appendChild(d); cells.push(d);
+    });
+  };
+  window.setHot = function (k) { cells.forEach(function (d) { d.classList.toggle('hot', d.dataset.k === k); }); };
+  window.setOn = function (on) { m.classList.toggle('on', !!on); };
+</script>
+</body>
